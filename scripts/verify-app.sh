@@ -13,7 +13,7 @@ help_book="$app/Contents/Resources/AlphaSync Help"
 test -s "$help_book/AlphaSync Help.helpindex"
 test -s "$help_book/licence.html"
 python3 "$repository/scripts/check-help.py" "$help_book" --licence-source "$repository/LICENSE"
-if find "$app/Contents/Resources" -name '*.nib' -print | /usr/bin/grep -q .; then
+if [[ -n "$(find "$app/Contents/Resources" -name '*.nib' -print -quit)" ]]; then
     printf 'The SwiftUI app must not contain legacy nibs.\n' >&2; exit 1
 fi
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")

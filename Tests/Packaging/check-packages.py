@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 from pathlib import Path
+import stat
 import tempfile
 import unittest
 import plistlib
@@ -130,6 +131,19 @@ class ReleaseAssetTests(unittest.TestCase):
     def test_unsafe_archive_path_rejected_even_with_valid_checksum(self):
         self.alter_archive(lambda archive: archive.writestr('../outside.txt', b'outside'))
         with self.assertRaisesRegex(ValueError, 'Unsafe archive path'):
+            self.validate()
+
+    def test_archive_rejects_duplicate_paths_on_case_insensitive_volumes(self):
+        self.alter_archive(lambda archive: archive.writestr('AlphaSync.app/Contents/info.plist', b'duplicate'))
+        with self.assertRaisesRegex(ValueError, 'Duplicate archive entry'):
+            self.validate()
+
+    def test_archive_rejects_symbolic_links_in_a_bundle(self):
+        entry = zipfile.ZipInfo('AlphaSync.app/Contents/Resources/Alias')
+        entry.create_system = 3
+        entry.external_attr = (stat.S_IFLNK | 0o777) << 16
+        self.alter_archive(lambda archive: archive.writestr(entry, b'Resource.txt'))
+        with self.assertRaisesRegex(ValueError, 'Unexpected archive entry type'):
             self.validate()
 
     def change_app_metadata(self, key, value):

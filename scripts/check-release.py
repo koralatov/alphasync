@@ -6,7 +6,9 @@ import importlib.util
 import json
 from pathlib import Path, PurePosixPath
 import plistlib
+import stat
 import tempfile
+import unicodedata
 import zipfile
 
 spec = importlib.util.spec_from_file_location('collector', Path(__file__).with_name('collect-builds.py'))
@@ -19,12 +21,20 @@ def archive_entries(archive, roots):
     if len(entries) > 10_000 or sum(item.file_size for item in entries) > 256 * 1024 * 1024:
         raise ValueError('The archive exceeds the release size limits.')
     names = set()
+    canonical_names = set()
     for item in entries:
         path = PurePosixPath(item.filename)
-        if path.is_absolute() or '..' in path.parts or '\\' in item.filename or not path.parts:
+        if (path.is_absolute() or '..' in path.parts or '\\' in item.filename or not path.parts
+                or item.filename != item.orig_filename or item.filename.rstrip('/') != path.as_posix()):
             raise ValueError(f'Unsafe archive path: {item.filename}')
-        if item.filename in names:
+        entry_type = stat.S_IFMT(item.external_attr >> 16) if item.create_system == 3 else 0
+        if entry_type not in (0, stat.S_IFDIR if item.is_dir() else stat.S_IFREG):
+            raise ValueError(f'Unexpected archive entry type: {item.filename}')
+        # Default macOS filesystems can resolve case and Unicode aliases to the same path.
+        canonical = unicodedata.normalize('NFD', path.as_posix()).casefold()
+        if canonical in canonical_names:
             raise ValueError(f'Duplicate archive entry: {item.filename}')
+        canonical_names.add(canonical)
         names.add(item.filename)
         if path.parts[0] not in roots | {'__MACOSX'}:
             raise ValueError(f'Unexpected archive root: {item.filename}')

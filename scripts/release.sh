@@ -27,6 +27,10 @@ if [[ "$channel" != stable ]]; then
     printf 'This source is marked as development. Prepare and review a stable release before using this script.\n' >&2
     exit 1
 fi
+if [[ -n "$(sed -n 's/^AS_RELEASE_NOTES_REF *= *//p' AlphaSync/Build/Version.xcconfig)" ]]; then
+    printf 'Clear the private release-notes override before preparing a public release.\n' >&2
+    exit 1
+fi
 scripts/check-toolchain.sh "$profile_variant"
 swift test --parallel
 
