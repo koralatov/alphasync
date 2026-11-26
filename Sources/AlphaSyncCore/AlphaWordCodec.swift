@@ -3,18 +3,20 @@ import Foundation
 
 public enum AlphaWordCodec {
     public static func encode(_ text: String, limits: NeoFileLimits) throws -> Data {
-        guard text.utf8.count <= 4 * 1024 * 1024 else {
-            throw NeoError.tooLarge(required: text.utf8.count, maximum: limits.maximum)
+        let inputSize = text.utf8.count
+        guard inputSize <= TextFiles.maximumImportBytes else {
+            throw NeoError.tooLarge(required: inputSize, maximum: limits.maximum)
         }
-        let scalars = Array(text.unicodeScalars)
         var bytes: [UInt8] = []
-        bytes.reserveCapacity(min(limits.maximum, max(limits.minimum, scalars.count)))
-        var index = 0, softCount = 0, hardCount = 0
+        bytes.reserveCapacity(min(limits.maximum, max(limits.minimum, inputSize)))
+        var scalars = text.unicodeScalars.makeIterator()
+        var next = scalars.next()
+        var softCount = 0, hardCount = 0
         var lastBreak: Int?
-        while index < scalars.count {
-            let scalar = scalars[index]; index += 1
+        while let scalar = next {
+            next = scalars.next()
             if scalar.value == 0xfeff { continue }
-            if scalar.value == 13, index < scalars.count, scalars[index].value == 10 { index += 1 }
+            if scalar.value == 13, next?.value == 10 { next = scalars.next() }
             let code: UInt8
             let escaped: Bool
             switch scalar.value {
