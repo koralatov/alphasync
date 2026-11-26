@@ -191,20 +191,30 @@ extension DeviceService {
     }
 
     public func export(_ files: [NeoFileID], to destination: URL, stop: StopRequest? = nil) async throws -> [URL] {
+        try await export(files.map { ($0, nil) }, to: destination, stop: stop)
+    }
+
+    public func exportCapturedFiles(_ files: [NeoFile], to destination: URL, stop: StopRequest? = nil) async throws -> [URL] {
+        try await export(files.map { ($0.id, $0) }, to: destination, stop: stop)
+    }
+
+    private func export(_ files: [(NeoFileID, NeoFile?)], to destination: URL, stop: StopRequest?) async throws -> [URL] {
         try await perform { access in
             var outputs: [URL] = []
             do {
-                for id in files {
+                for (id, expectedFile) in files {
                     try access.checkCancellation(stop)
                     let snapshot = try access.snapshot(for: id.connection)
                     guard let applet = snapshot.applets.first(where: { $0.id == id.applet }),
                           let file = applet.files.first(where: { $0.id == id }) else { throw NeoError.disconnected }
-                    let raw = try access.engine(for: id.connection).readFile(applet: id.applet, index: id.index) {
+                    if let expectedFile, file != expectedFile { throw NeoError.changedFile }
+                    let raw = try access.engine(for: id.connection).readFile(applet: id.applet, index: id.index, expectedFile: file) {
                         try access.checkCancellation(stop)
                     }
                     try access.checkCancellation(stop)
-                    let text = try FileCodec.text(raw, applet: applet)
-                    let output = try AtomicFileStore.write(TextFiles.utf8(text), name: file.displayName,
+                    let data = try TextFiles.utf8(FileCodec.text(raw, applet: applet))
+                    try access.checkCancellation(stop)
+                    let output = try AtomicFileStore.write(data, name: file.displayName,
                                                           extension: FileCodec.fileExtension(applet: id.applet), to: destination)
                     outputs.append(output)
                 }

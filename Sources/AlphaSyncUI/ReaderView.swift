@@ -62,7 +62,7 @@ public struct ReaderView: View {
         text = nil
         failure = nil
         do {
-            let result = try await store.readText(request.file)
+            let result = try await store.readText(request.file, expectedName: request.name)
             guard !Task.isCancelled else { return }
             text = result
         } catch {

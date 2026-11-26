@@ -19,7 +19,8 @@ final class FileDragTests: XCTestCase {
         let service = DeviceService()
         let staging = TemporaryExports(root: try root())
         for (applet, expected) in [(NeoApplet.alphaWord, UTType.plainText), (NeoApplet.dictionary, .plainText), (UInt16(0xa002), .xml)] {
-            let file = NeoFileID(connection: UUID(), applet: applet, index: 1)
+            let id = NeoFileID(connection: UUID(), applet: applet, index: 1)
+            let file = NeoFile(id: id, attributes: try NeoFileAttributes(name: "File 1"), size: 512)
             let drag = FileDrag(file: file, service: service, staging: staging)
             XCTAssertEqual(drag.exportedContentTypes(), [expected])
         }
@@ -33,7 +34,7 @@ final class FileDragTests: XCTestCase {
             let result = try await service.scan()
             let file = try XCTUnwrap(result.devices.first?.applets.first?.files.first)
             let staging = TemporaryExports(root: try root())
-            let drag = FileDrag(file: file.id, service: service, staging: staging)
+            let drag = FileDrag(file: file, service: service, staging: staging)
             let sent = try await drag.exportFile()
             XCTAssertFalse(sent.allowAccessingOriginalFile)
             let text = try String(contentsOf: sent.file, encoding: .utf8)
@@ -59,7 +60,7 @@ final class FileDragTests: XCTestCase {
         let file = try XCTUnwrap(result.devices.first?.applets.first?.files.first)
         let parent = try root()
         let staging = TemporaryExports(root: parent)
-        let drag = FileDrag(file: file.id, service: service, staging: staging)
+        let drag = FileDrag(file: file, service: service, staging: staging)
         do {
             _ = try await drag.exportFile()
             XCTFail("The simulated drag failure unexpectedly succeeded")

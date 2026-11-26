@@ -72,13 +72,14 @@ public final class DeviceService: @unchecked Sendable {
         }
     }
     /// Decode on the device executor so large previews do not block the main actor.
-    public func readText(_ file: NeoFileID, stop: StopRequest? = nil) async throws -> String {
+    public func readText(_ file: NeoFileID, expectedName: String? = nil, stop: StopRequest? = nil) async throws -> String {
         try await perform { access in
             try access.checkCancellation(stop)
             let snapshot = try access.snapshot(for: file.connection)
             guard let applet = snapshot.applets.first(where: { $0.id == file.applet }),
-                  applet.files.contains(where: { $0.id == file }) else { throw NeoError.disconnected }
-            let bytes = try access.engine(for: file.connection).readFile(applet: file.applet, index: file.index) {
+                  let node = applet.files.first(where: { $0.id == file }) else { throw NeoError.disconnected }
+            if let expectedName, node.displayName != expectedName { throw NeoError.changedFile }
+            let bytes = try access.engine(for: file.connection).readFile(applet: file.applet, index: file.index, expectedFile: node) {
                 try access.checkCancellation(stop)
             }
             try access.checkCancellation(stop)

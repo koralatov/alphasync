@@ -132,7 +132,7 @@ public struct MainView: View {
         Table(store.files, selection: $store.selection) {
             TableColumn("Name") { file in
                 Label(file.displayName, systemImage: SelectionSymbols.file)
-                    .draggable(FileDrag(file: file.id, service: store.service, staging: store.temporaryExports))
+                    .draggable(FileDrag(file: file, service: store.service, staging: store.temporaryExports))
                     .dropDestination(for: URL.self) { urls, _ in
                         store.importDroppedFiles(urls, replacing: file.id, expectedFile: file) != nil
                     }

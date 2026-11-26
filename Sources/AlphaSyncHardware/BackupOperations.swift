@@ -55,7 +55,7 @@ extension DeviceService {
                         progress(BackupProgress(saved: saved, expected: expected, fileName: file.displayName))
                         do {
                             let engine = try access.engine(for: snapshot.connection)
-                            let raw = try engine.readFile(applet: applet.id, index: file.id.index) {
+                            let raw = try engine.readFile(applet: applet.id, index: file.id.index, expectedFile: file) {
                                 if shouldStop() { throw CancellationError() }
                             }
                             try access.checkCancellation(stop)

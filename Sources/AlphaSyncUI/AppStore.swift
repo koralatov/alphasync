@@ -156,7 +156,7 @@ public final class AppStore: ObservableObject {
     private var epoch = 0
     private let monitoringEnabled: Bool
     private var importRequest: ImportTarget?
-    private var exportRequest: [NeoFileID]?
+    private var exportRequest: [NeoFile]?
     private let announcements: AccessibilityAnnouncements
 
     public convenience init(service: DeviceService = DeviceService(), preferences: Preferences? = nil, monitoringEnabled: Bool = true) {
@@ -302,13 +302,13 @@ public final class AppStore: ObservableObject {
         }
         resumeAfterWake()
     }
-    public func readText(_ id: NeoFileID) async throws -> String {
+    public func readText(_ id: NeoFileID, expectedName: String? = nil) async throws -> String {
         try Task.checkCancellation()
         guard !shuttingDown else { throw NeoError.cancelled }
         guard applet(for: id) != nil else { throw NeoError.disconnected }
         let activity = beginActivity()
         defer { finishActivity(activity.id) }
-        let text = try await service.readText(id, stop: activity.stop)
+        let text = try await service.readText(id, expectedName: expectedName, stop: activity.stop)
         try Task.checkCancellation()
         if activity.stop.isRequested { throw CancellationError() }
         return text
@@ -457,19 +457,19 @@ public final class AppStore: ObservableObject {
     }
     public func beginExport() {
         guard !busy, !showImporter, !showExportFolder else { return }
-        let ids = selection.isEmpty ? files.map(\.id) : selectedFiles.map(\.id)
-        guard !ids.isEmpty, selection.isEmpty || ids.count == selection.count else { return }
-        exportRequest = ids
+        let targets = selection.isEmpty ? files : selectedFiles
+        guard !targets.isEmpty, selection.isEmpty || targets.count == selection.count else { return }
+        exportRequest = targets
         showExportFolder = true
     }
     @discardableResult
     public func finishExport(_ result: Result<URL, Error>) -> Task<Void, Never>? {
-        let ids = exportRequest
+        let targets = exportRequest
         exportRequest = nil
         showExportFolder = false
-        guard let ids else { return nil }
+        guard let targets else { return nil }
         switch result {
-        case .success(let folder): return Task { await exportFiles(ids, to: folder) }
+        case .success(let folder): return Task { await exportFiles(targets, to: folder) }
         case .failure(let error):
             if !isFilePanelCancellation(error) {
                 notice = AppNotice("The folder could not be opened", error.localizedDescription)
@@ -477,17 +477,18 @@ public final class AppStore: ObservableObject {
             return nil
         }
     }
-    private func exportFiles(_ ids: [NeoFileID], to folder: URL) async {
+    private func exportFiles(_ files: [NeoFile], to folder: URL) async {
         await run("Saving files to your Mac…") { stop in
             lastExportedFiles = []
-            guard ids.allSatisfy({ id in applet(for: id)?.files.contains { $0.id == id } == true }) else {
+            guard files.allSatisfy({ file in applet(for: file.id)?.files.contains { $0.id == file.id } == true }) else {
                 throw NeoError.disconnected
             }
             let scoped = folder.startAccessingSecurityScopedResource()
             defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
             do {
-                lastExportedFiles = try await service.export(ids, to: folder, stop: stop)
-                notice = AppNotice("Files saved", "AlphaSync saved \(lastExportedFiles.count.formatted()) files to:\n\(folder.path)\n\nThe original files on your Neo have not been changed.")
+                lastExportedFiles = try await service.exportCapturedFiles(files, to: folder, stop: stop)
+                let count = lastExportedFiles.count
+                notice = AppNotice(count == 1 ? "File saved" : "Files saved", "AlphaSync saved \(count.formatted()) \(count == 1 ? "file" : "files") to:\n\(folder.path)\n\nThe original files on your Neo have not been changed.")
             } catch let failure as ExportFailure {
                 lastExportedFiles = failure.savedFiles
                 throw failure

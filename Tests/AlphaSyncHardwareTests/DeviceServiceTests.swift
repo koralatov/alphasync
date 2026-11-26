@@ -275,6 +275,32 @@ final class DeviceServiceTests: XCTestCase {
         await service.shutdown()
     }
 
+    func testAStaleReaderAndCapturedExportRejectARenamedFile() async throws {
+        let service = makeService(observations: SimulatedObservations())
+        let snapshot = try await device(service)
+        let file = try XCTUnwrap(snapshot.applets.first?.files.first)
+        _ = try await service.rename(file.id, to: "Renamed")
+        do {
+            _ = try await service.readText(file.id, expectedName: file.displayName)
+            XCTFail("A stale Reader loaded another named file")
+        } catch { XCTAssertEqual(error as? NeoError, .changedFile) }
+
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        do {
+            _ = try await service.exportCapturedFiles([file], to: folder)
+            XCTFail("A stale export saved another named file")
+        } catch {
+            let failure = try XCTUnwrap(error as? ExportFailure)
+            XCTAssertEqual(failure.underlying as? NeoError, .changedFile)
+            XCTAssertTrue(failure.savedFiles.isEmpty)
+        }
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+        let currentText = try await service.readText(file.id, expectedName: "Renamed")
+        XCTAssertEqual(currentText, "Original 1")
+        await service.shutdown()
+    }
+
     func testCancellationAfterAnExportKeepsItsCompletedFile() async throws {
         let reachedSecond = expectation(description: "Second file read started")
         let gate = DispatchSemaphore(value: 0)
