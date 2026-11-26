@@ -28,7 +28,7 @@ public enum SidebarSelection: Hashable {
 struct ImportTarget: Equatable, Sendable {
     let connection: UUID
     let applet: UInt16
-    let file: NeoFileID?
+    let file: NeoFile?
 }
 
 struct InspectorPreviewID: Hashable, Sendable {
@@ -317,12 +317,12 @@ public final class AppStore: ObservableObject {
         guard !busy else { return nil }
         if let file {
             guard let applet = applet(for: file), applet.canWrite,
-                  applet.files.contains(where: { $0.id == file }) else { return nil }
-            return ImportTarget(connection: file.connection, applet: file.applet, file: file)
+                  let node = applet.files.first(where: { $0.id == file }) else { return nil }
+            return ImportTarget(connection: file.connection, applet: file.applet, file: node)
         }
         guard canImport, let applet = importApplet, let device = chosenDevice,
               selection.isEmpty || selectedFiles.count == 1 else { return nil }
-        return ImportTarget(connection: device.connection, applet: applet.id, file: selectedFiles.first?.id)
+        return ImportTarget(connection: device.connection, applet: applet.id, file: selectedFiles.first)
     }
     public func beginImport() {
         guard !showImporter, !showExportFolder, let target = importTarget() else { return }
@@ -345,9 +345,9 @@ public final class AppStore: ObservableObject {
         }
     }
     @discardableResult
-    func importDroppedFiles(_ urls: [URL], replacing file: NeoFileID) -> Task<Void, Never>? {
+    func importDroppedFiles(_ urls: [URL], replacing file: NeoFileID, expectedFile: NeoFile? = nil) -> Task<Void, Never>? {
         guard urls.count == 1, urls.allSatisfy(TextFiles.isLocalFileURL),
-              let target = importTarget(replacing: file) else { return nil }
+              let target = importTarget(replacing: file), expectedFile == nil || target.file == expectedFile else { return nil }
         selection = [file]
         return Task { await importFiles(urls, to: target) }
     }
@@ -368,9 +368,8 @@ public final class AppStore: ObservableObject {
             var created = previouslyCreated
             do {
                 guard let applet = devices.first(where: { $0.connection == target.connection })?.applets.first(where: { $0.id == target.applet }),
-                      applet.canWrite, target.file.map({ id in applet.files.contains { $0.id == id } }) ?? true else {
-                    throw NeoError.disconnected
-                }
+                      applet.canWrite else { throw NeoError.disconnected }
+                if let file = target.file, !applet.files.contains(file) { throw NeoError.changedFile }
                 guard !replacing || urls.count == 1 else {
                     throw NeoError.device("Choose one text file when replacing a selected Neo file.")
                 }
@@ -382,7 +381,8 @@ public final class AppStore: ObservableObject {
                     do {
                         let consent = offset == 0 ? dictionaryConsent : nil
                         if let file = target.file {
-                            pendingChange = try await service.prepareReplacement(file: file, from: url, dictionaryConsent: consent, stop: stop)
+                            pendingChange = try await service.prepareReplacement(file: file.id, from: url, expectedFile: file,
+                                                                                 dictionaryConsent: consent, stop: stop)
                         } else {
                             let value = try await service.create(connection: target.connection, appletID: target.applet, from: url, dictionaryConsent: consent, stop: stop)
                             created += 1; replace(value)
@@ -450,8 +450,10 @@ public final class AppStore: ObservableObject {
             replace(result.snapshot)
         }
     }
-    public func rename(_ file: NeoFileID, to name: String) async {
-        await run("Renaming the file…", completion: "File renamed.") { stop in replace(try await service.rename(file, to: name, stop: stop)) }
+    public func rename(_ file: NeoFileID, to name: String, expectedFile: NeoFile? = nil) async {
+        await run("Renaming the file…", completion: "File renamed.") { stop in
+            replace(try await service.rename(file, to: name, expectedFile: expectedFile, stop: stop))
+        }
     }
     public func beginExport() {
         guard !busy, !showImporter, !showExportFolder else { return }

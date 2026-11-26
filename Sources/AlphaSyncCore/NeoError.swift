@@ -9,6 +9,7 @@ public enum NeoError: Error, LocalizedError, Equatable, Sendable {
     case tooLarge(required: Int, maximum: Int)
     case insufficientMemory(required: Int, available: Int)
     case limitsUnavailable
+    case changedFile
     case verificationFailed
 
     public var errorDescription: String? {
@@ -24,6 +25,7 @@ public enum NeoError: Error, LocalizedError, Equatable, Sendable {
         case .insufficientMemory(let required, let available):
             return "The converted file needs \(required.formatted()) bytes, but only \(available.formatted()) bytes are available."
         case .limitsUnavailable: return "AlphaSync could not read the Neo’s file limits.  Reconnect your Neo and try again."
+        case .changedFile: return "The file’s details changed.  Refresh the file list and choose it again."
         case .verificationFailed: return "AlphaSync could not verify the changed file."
         }
     }

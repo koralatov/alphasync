@@ -72,7 +72,7 @@ public struct MainView: View {
         }
         .sheet(item: $renaming) { file in
             RenameFile(file: file, cancel: { renaming = nil }, rename: { name in
-                renaming = nil; Task { await store.rename(file.id, to: name) }
+                renaming = nil; Task { await store.rename(file.id, to: name, expectedFile: file) }
             })
         }
         .alert(item: $store.notice) { notice in Alert(title: Text(notice.title), message: Text(notice.message), dismissButton: .default(Text("OK"))) }
@@ -134,7 +134,7 @@ public struct MainView: View {
                 Label(file.displayName, systemImage: SelectionSymbols.file)
                     .draggable(FileDrag(file: file.id, service: store.service, staging: store.temporaryExports))
                     .dropDestination(for: URL.self) { urls, _ in
-                        store.importDroppedFiles(urls, replacing: file.id) != nil
+                        store.importDroppedFiles(urls, replacing: file.id, expectedFile: file) != nil
                     }
             }.width(min: 200, ideal: 360)
             TableColumn("Size") { file in

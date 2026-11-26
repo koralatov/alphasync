@@ -202,8 +202,9 @@ private final class SimulatedConnection: DeviceConnection {
         return try NeoFileAttributes(name: name, allocation: bytes.count, fileSpace: Int(index) <= 8 ? Int(index) : 0)
     }
 
-    func readFile(applet: UInt16, index: UInt8, checkingCancellation: () throws -> Void) throws -> Data {
+    func readFile(applet: UInt16, index: UInt8, expectedFile: NeoFile?, checkingCancellation: () throws -> Void) throws -> Data {
         try checkingCancellation()
+        if let expectedFile { try expectedFile.checkCurrentAttributes(attributes(applet: applet, index: index)) }
         configuration.beforeRead?(index)
         try checkingCancellation()
         if configuration.failingRead == index { throw NeoError.device("Simulated read failure") }
@@ -212,9 +213,10 @@ private final class SimulatedConnection: DeviceConnection {
         return bytes
     }
 
-    func writeFile(_ data: Data, applet: UInt16, index: UInt8, expectedOriginal: Data,
+    func writeFile(_ data: Data, applet: UInt16, index: UInt8, expectedOriginal: Data, expectedFile: NeoFile?,
                    checkingCancellationBeforeWrite: () throws -> Void) throws {
         try checkingCancellationBeforeWrite()
+        if let expectedFile { try expectedFile.checkCurrentAttributes(attributes(applet: applet, index: index)) }
         guard contents[index] == expectedOriginal else { throw NeoError.device("The original changed") }
         writes += 1
         observations.didWrite()
@@ -235,9 +237,10 @@ private final class SimulatedConnection: DeviceConnection {
         return index
     }
 
-    func rename(applet: UInt16, index: UInt8, to name: String,
+    func rename(applet: UInt16, index: UInt8, to name: String, expectedFile: NeoFile?,
                 checkingCancellationBeforeWrite: () throws -> Void) throws {
         guard contents[index] != nil else { throw NeoError.disconnected }
+        if let expectedFile { try expectedFile.checkCurrentAttributes(attributes(applet: applet, index: index)) }
         configuration.beforeRename?()
         try checkingCancellationBeforeWrite()
         writes += 1

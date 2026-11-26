@@ -100,6 +100,11 @@ public struct NeoFile: Identifiable, Hashable, Sendable {
         self.id = id; name = attributes.name; self.size = size
         fileSpace = attributes.fileSpace; password = attributes.password; allocation = attributes.allocation
     }
+    public func checkCurrentAttributes(_ attributes: NeoFileAttributes) throws {
+        // Ignore firmware flags and reserved fields that can change without replacing the file.
+        guard name == attributes.name, password == attributes.password,
+              fileSpace == attributes.fileSpace, allocation == attributes.allocation else { throw NeoError.changedFile }
+    }
     public var displayName: String { name.isEmpty ? (fileSpace > 0 ? "File \(fileSpace)" : "Untitled") : name }
 }
 

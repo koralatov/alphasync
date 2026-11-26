@@ -210,6 +210,30 @@ final class AppStoreTests: XCTestCase {
         await store.shutdown()
     }
 
+    func testAPickerAndRenameSheetCannotUseAChangedFileAtTheSameIndex() async throws {
+        let observations = SimulatedObservations()
+        let store = makeStore(observations: observations)
+        await store.refresh()
+        let file = try XCTUnwrap(store.files.first)
+        store.selection = [file.id]
+        store.beginImport()
+        XCTAssertTrue(store.showImporter)
+        await store.rename(file.id, to: "Changed")
+        XCTAssertEqual(observations.writeCount, 1)
+
+        let replacement = try XCTUnwrap(store.finishImport(.success([try sourceFile()])))
+        await replacement.value
+        XCTAssertNil(store.pendingChange)
+        XCTAssertTrue(store.notice?.message.contains("details changed") == true)
+
+        store.notice = nil
+        await store.rename(file.id, to: "Stale rename", expectedFile: file)
+        XCTAssertTrue(store.notice?.message.contains("details changed") == true)
+        XCTAssertEqual(observations.writeCount, 1)
+        XCTAssertEqual(store.selectedFiles.first?.name, "Changed")
+        await store.shutdown()
+    }
+
     func testAddingAFileKeepsTheOriginalNeoAfterTheSidebarChanges() async throws {
         let observations = SimulatedObservations()
         observations.setAttached([1, 2])

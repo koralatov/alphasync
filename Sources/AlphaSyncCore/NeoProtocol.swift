@@ -203,10 +203,11 @@ public final class NeoProtocol {
         }
         return result
     }
-    public func readFile(applet: UInt16, index: UInt8,
+    public func readFile(applet: UInt16, index: UInt8, expectedFile: NeoFile? = nil,
                          checkingCancellation: () throws -> Void = {}) throws -> Data {
         try checkingCancellation()
         let info = try attributes(applet: applet, index: index)
+        try expectedFile?.checkCurrentAttributes(info)
         guard info.allocation <= 0xffffff else { throw NeoError.invalidData("The file allocation is too large.") }
         try checkingCancellation()
         return try transaction {
@@ -256,14 +257,16 @@ public final class NeoProtocol {
         catch { throw NeoWriteError(underlying: error) }
     }
 
-    public func writeFile(_ data: Data, applet: UInt16, index: UInt8, expectedOriginal: Data,
+    public func writeFile(_ data: Data, applet: UInt16, index: UInt8, expectedOriginal: Data, expectedFile: NeoFile? = nil,
                           checkingCancellationBeforeWrite: () throws -> Void = {}) throws {
         try checkingCancellationBeforeWrite()
         let limits = try fileLimits(applet: applet)
         let info = try attributes(applet: applet, index: index)
+        try expectedFile?.checkCurrentAttributes(info)
         let memory = try availableMemory()
         try limits.validate(data.count, allocation: info.allocation, available: memory.ram)
-        guard try readFile(applet: applet, index: index, checkingCancellation: checkingCancellationBeforeWrite) == expectedOriginal else {
+        guard try readFile(applet: applet, index: index, expectedFile: expectedFile,
+                           checkingCancellation: checkingCancellationBeforeWrite) == expectedOriginal else {
             throw NeoError.device("The file changed after the warning opened.  Review the current file and try again.")
         }
         try checkingCancellationBeforeWrite()
@@ -298,10 +301,11 @@ public final class NeoProtocol {
         try verifyName(attributes.name, applet: applet, index: index)
         return index
     }
-    public func rename(applet: UInt16, index: UInt8, to name: String,
+    public func rename(applet: UInt16, index: UInt8, to name: String, expectedFile: NeoFile? = nil,
                        checkingCancellationBeforeWrite: () throws -> Void = {}) throws {
         try checkingCancellationBeforeWrite()
         var info = try attributes(applet: applet, index: index)
+        try expectedFile?.checkCurrentAttributes(info)
         try info.rename(name)
         try info.validateForWriting()
         try checkingCancellationBeforeWrite()
@@ -310,6 +314,12 @@ public final class NeoProtocol {
             let usage = try rawResourceUsage(applet: applet)
             try checkNameAvailable(info.name, applet: applet, count: usage.count, excluding: index,
                                    checkingCancellation: checkingCancellationBeforeWrite)
+            if let expectedFile {
+                try checkingCancellationBeforeWrite()
+                info = try rawFileAttributes(applet: applet, index: index)
+                try expectedFile.checkCurrentAttributes(info)
+                try info.rename(name)
+            }
             try checkingCancellationBeforeWrite()
             try changing { try rawAttributes(info, applet: applet, index: index) }
         }

@@ -219,6 +219,39 @@ final class LegacyFileWireTests: XCTestCase {
         XCTAssertEqual(wire.file, data)
     }
 
+    func testAReusedFileIndexWithIdenticalContentsIsRejectedBeforeWriting() throws {
+        let wire = LegacyFileWire()
+        let device = NeoProtocol(transport: wire)
+        let original = wire.file
+        let identity = NeoFileID(connection: UUID(), applet: 0xa000, index: 1)
+        let target = NeoFile(id: identity, attributes: try device.attributes(applet: 0xa000, index: 1),
+                             size: original.count)
+        wire.onCommand = { [weak wire] command in
+            if command == 0x1a { wire?.firstFileName = "Different" }
+        }
+        XCTAssertThrowsError(try device.writeFile(Data(repeating: 65, count: 512), applet: 0xa000, index: 1,
+                                                  expectedOriginal: original, expectedFile: target)) {
+            XCTAssertEqual($0 as? NeoError, .changedFile)
+        }
+        XCTAssertTrue(wire.requests(0x1f).isEmpty)
+        XCTAssertEqual(wire.file, original)
+    }
+
+    func testRenameRechecksItsTargetAfterCheckingForConflicts() throws {
+        let wire = LegacyFileWire()
+        let device = NeoProtocol(transport: wire)
+        let identity = NeoFileID(connection: UUID(), applet: 0xa000, index: 1)
+        let target = NeoFile(id: identity, attributes: try device.attributes(applet: 0xa000, index: 1),
+                             size: wire.file.count)
+        wire.onCommand = { [weak wire] command in
+            if command == 0x1b { wire?.firstFileName = "Different" }
+        }
+        XCTAssertThrowsError(try device.rename(applet: 0xa000, index: 1, to: "Renamed", expectedFile: target)) {
+            XCTAssertEqual($0 as? NeoError, .changedFile)
+        }
+        XCTAssertTrue(wire.requests(0x1d).isEmpty)
+    }
+
     func testCreationCommitsFortyByteAttributesBeforeWritingNewIndex() throws {
         let wire = LegacyFileWire(), data = Data(repeating: 65, count: 512)
         let index = try NeoProtocol(transport: wire).createFile(data, name: "New File", applet: 0xa000)

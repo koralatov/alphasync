@@ -42,25 +42,25 @@ public struct BackupResult: Sendable {
 }
 
 extension DeviceService {
-    public func prepareReplacement(file: NeoFileID, from source: URL, dictionaryConsent: String? = nil,
+    public func prepareReplacement(file: NeoFileID, from source: URL, expectedFile: NeoFile? = nil,
+                                   dictionaryConsent: String? = nil,
                                    stop: StopRequest? = nil) async throws -> PreparedChange {
         try await perform { access in
             try access.checkCancellation(stop)
             let snapshot = try access.snapshot(for: file.connection)
             guard let applet = snapshot.applets.first(where: { $0.id == file.applet }),
                   let node = applet.files.first(where: { $0.id == file }) else { throw NeoError.disconnected }
+            if let expectedFile, expectedFile != node { throw NeoError.changedFile }
             let engine = try access.engine(for: file.connection)
             let limits = try engine.fileLimits(applet: file.applet)
             try access.checkCancellation(stop)
             let replacement = try FileCodec.converted(TextFiles.read(source), applet: file.applet, limits: limits, dictionaryConsent: dictionaryConsent)
             let memory = try engine.availableMemory()
             try access.checkCancellation(stop)
-            let attributes = try engine.attributes(applet: file.applet, index: file.index)
-            guard NeoFile(id: file, attributes: attributes, size: attributes.allocation) == node else {
-                throw NeoError.device("The file’s details changed.  Refresh the file list and try again.")
+            try limits.validate(replacement.count, allocation: node.allocation, available: memory.ram)
+            let original = try engine.readFile(applet: file.applet, index: file.index, expectedFile: node) {
+                try access.checkCancellation(stop)
             }
-            try limits.validate(replacement.count, allocation: attributes.allocation, available: memory.ram)
-            let original = try engine.readFile(applet: file.applet, index: file.index) { try access.checkCancellation(stop) }
             try access.checkCancellation(stop)
             return PreparedChange(connection: file.connection, applet: applet,
                                   items: [.init(file: node, original: original, replacement: replacement)],
@@ -73,17 +73,26 @@ extension DeviceService {
                              stop: StopRequest? = nil) async throws -> PreparedChange {
         try await perform { access in
             try access.checkCancellation(stop)
+            let originalFiles: Set<NeoFile>?
+            if let selected {
+                let snapshot = try access.snapshot(for: connection)
+                let files = snapshot.applets.first { $0.id == appletID }?.files ?? []
+                let targets = Set(files.filter { selected.contains($0.id) })
+                guard Set(targets.map(\.id)) == selected else { throw NeoError.disconnected }
+                originalFiles = targets
+            } else { originalFiles = nil }
             let snapshot = try access.update(connection, checkingCancellation: { try access.checkCancellation(stop) })
             guard let applet = snapshot.applets.first(where: { $0.id == appletID }), applet.canWrite else {
                 throw NeoError.device("This applet’s files cannot be cleared by AlphaSync.")
             }
             let files = applet.files.filter { selected?.contains($0.id) ?? true }
-            guard !files.isEmpty, selected == nil || Set(files.map(\.id)) == selected else { throw NeoError.disconnected }
+            if let originalFiles, originalFiles != Set(files) { throw NeoError.changedFile }
+            guard !files.isEmpty else { throw NeoError.disconnected }
             let engine = try access.engine(for: connection)
             let limits = try engine.fileLimits(applet: appletID)
             let empty = try FileCodec.converted("", applet: appletID, limits: limits)
             let items = try files.map { file in
-                PreparedChange.Item(file: file, original: try engine.readFile(applet: appletID, index: file.id.index) {
+                PreparedChange.Item(file: file, original: try engine.readFile(applet: appletID, index: file.id.index, expectedFile: file) {
                     try access.checkCancellation(stop)
                 }, replacement: empty)
             }
@@ -110,7 +119,7 @@ extension DeviceService {
                 }
                 // Recheck every original before saving recovery or beginning a multi-file clear.
                 for item in change.items {
-                    guard try engine.readFile(applet: applet.id, index: item.file.id.index, checkingCancellation: {
+                    guard try engine.readFile(applet: applet.id, index: item.file.id.index, expectedFile: item.file, checkingCancellation: {
                         try access.checkCancellation(stop)
                     }) == item.original else {
                         throw NeoError.device("A file changed after the warning opened.  Review the current files and try again.")
@@ -121,7 +130,8 @@ extension DeviceService {
                 // Cancellation is honoured up to the first device write. The committed change then finishes and verifies.
                 try access.checkCancellation(stop)
                 for item in change.items {
-                    try engine.writeFile(item.replacement, applet: applet.id, index: item.file.id.index, expectedOriginal: item.original,
+                    try engine.writeFile(item.replacement, applet: applet.id, index: item.file.id.index,
+                                         expectedOriginal: item.original, expectedFile: item.file,
                                          checkingCancellationBeforeWrite: {
                         if completed == 0 { try access.checkCancellation(stop) }
                     })
@@ -158,17 +168,19 @@ extension DeviceService {
         }
     }
 
-    public func rename(_ file: NeoFileID, to name: String, stop: StopRequest? = nil) async throws -> NeoSnapshot {
+    public func rename(_ file: NeoFileID, to name: String, expectedFile: NeoFile? = nil,
+                       stop: StopRequest? = nil) async throws -> NeoSnapshot {
         try await perform { access in
             var completed = 0
             do {
                 try access.checkCancellation(stop)
                 let snapshot = try access.snapshot(for: file.connection)
                 guard let applet = snapshot.applets.first(where: { $0.id == file.applet }),
-                      applet.files.contains(where: { $0.id == file }) else { throw NeoError.disconnected }
+                      let node = applet.files.first(where: { $0.id == file }) else { throw NeoError.disconnected }
+                if let expectedFile, expectedFile != node { throw NeoError.changedFile }
                 guard applet.canWrite else { throw NeoError.device("This applet’s files cannot be renamed by AlphaSync.") }
                 _ = try NeoFileAttributes(name: name)
-                try access.engine(for: file.connection).rename(applet: file.applet, index: file.index, to: name,
+                try access.engine(for: file.connection).rename(applet: file.applet, index: file.index, to: name, expectedFile: node,
                                                                checkingCancellationBeforeWrite: { try access.checkCancellation(stop) })
                 completed = 1
                 return try access.update(file.connection)

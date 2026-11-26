@@ -19,12 +19,12 @@ protocol DeviceConnection: AnyObject {
     func fileLimits(applet: UInt16) throws -> NeoFileLimits
     func availableMemory() throws -> (ram: Int, rom: Int)
     func attributes(applet: UInt16, index: UInt8) throws -> NeoFileAttributes
-    func readFile(applet: UInt16, index: UInt8, checkingCancellation: () throws -> Void) throws -> Data
-    func writeFile(_ data: Data, applet: UInt16, index: UInt8, expectedOriginal: Data,
+    func readFile(applet: UInt16, index: UInt8, expectedFile: NeoFile?, checkingCancellation: () throws -> Void) throws -> Data
+    func writeFile(_ data: Data, applet: UInt16, index: UInt8, expectedOriginal: Data, expectedFile: NeoFile?,
                    checkingCancellationBeforeWrite: () throws -> Void) throws
     func createFile(_ data: Data, name: String, applet: UInt16,
                     checkingCancellationBeforeWrite: () throws -> Void) throws -> UInt8
-    func rename(applet: UInt16, index: UInt8, to name: String,
+    func rename(applet: UInt16, index: UInt8, to name: String, expectedFile: NeoFile?,
                 checkingCancellationBeforeWrite: () throws -> Void) throws
 }
 
@@ -33,8 +33,8 @@ extension DeviceConnection {
         try snapshot(connection: connection, registryID: registryID, checkingCancellation: {})
     }
 
-    func readFile(applet: UInt16, index: UInt8) throws -> Data {
-        try readFile(applet: applet, index: index, checkingCancellation: {})
+    func readFile(applet: UInt16, index: UInt8, checkingCancellation: () throws -> Void = {}) throws -> Data {
+        try readFile(applet: applet, index: index, expectedFile: nil, checkingCancellation: checkingCancellation)
     }
 }
 
