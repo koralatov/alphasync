@@ -18,3 +18,7 @@ Apple documents the distinction between a registered helper, eligibility to run,
 The private full-build milestone targets 234 Swift regressions and 58 packaging and Help fixtures per pinned host.  Keep the combined 120-second native interface deadline, the existing layout and Find assertions, and twelve confirmation observations per host.  Independently verify all four artifacts and twelve asset hashes and review the 148 native captures.  Run both exact packaged editions on Apple Silicon and check signatures, architectures, matching symbols, and both Help books.  Publication is outside the requested build.
 
 The [manual checklist](../tests/manual-checks.md#build-169-audit-checks) covers physical testing.  The hosted checks stay separate from physical Neo transfers, final compositor rendering, VoiceOver, macOS 13 runtime, native Help Viewer, and Login Items approval.
+
+## Verified build
+
+Exact source `50e976056bb152c57a3bd9b2cbd419d2a8541883` passed [run 45771884280](https://github.com/koralatov/alphasync/actions/runs/45771884280) on both pinned hosts.  Each passed 234 Swift regressions, 58 fixtures, the bounded native interface checks, and both app and helper builds.  Both exact canonical downloads ran on Apple Silicon.  Four artifact digests, all twelve asset hashes, both Help books, and 148 captured images passed independent checks.  The private Apple Silicon ZIP is saved separately.  The [verification record](../releases/verification/2.0.5-169/verification.json) includes the result, capture limits, and protection checks.

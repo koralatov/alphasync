@@ -1,0 +1,50 @@
+{
+  "AlphaSync-2.0.5-169-macOS-13-universal.zip": {
+    "size": 3634349,
+    "sha256": "f4d7bedf7a424e3e52b9f5619c181016281b7c4ca14fba90b6426679731c7398"
+  },
+  "AlphaSync-2.0.5-169-macOS-13-universal.zip.sha256": {
+    "size": 109,
+    "sha256": "19bf169c72938240744441543ba3bdd83f57d0fa8c8ca97034170ed4f4fc9ce5"
+  },
+  "AlphaSync-2.0.5-169-macOS-13-universal.zip.build-information.txt": {
+    "size": 530,
+    "sha256": "e11923fce16e04ff799623aa4ffc90b0ab1e05cb68c141152aca00f9ff2c8179"
+  },
+  "AlphaSync-2.0.5-169-macOS-13-universal-symbols.zip": {
+    "size": 10073283,
+    "sha256": "34321bcb2146371cac535627f36d13948f7c0cb30443508c329fc41e4073c5dd"
+  },
+  "AlphaSync-2.0.5-169-macOS-13-universal-symbols.zip.sha256": {
+    "size": 117,
+    "sha256": "27a8dc10bbf5c593de470dcb2f2130050044703749304cdd4ddf69518c46bf32"
+  },
+  "AlphaSync-2.0.5-169-macOS-13-universal-symbols.zip.build-information.txt": {
+    "size": 875,
+    "sha256": "9f352a991b7b37c5c5f1247258a09fa4d67531e5d642a2a9a447e326e06683b5"
+  },
+  "AlphaSync-2.0.5-169-macOS-13-apple-silicon.zip": {
+    "size": 3001151,
+    "sha256": "20ecc60c7f442781568f61ba58599a7d46853fe2a3b94f1d92e81d2d205a4974"
+  },
+  "AlphaSync-2.0.5-169-macOS-13-apple-silicon.zip.sha256": {
+    "size": 113,
+    "sha256": "060e2089d75ce5b27479c196d96f94103c1bca6306151c8a9f5f2fdc5976cab4"
+  },
+  "AlphaSync-2.0.5-169-macOS-13-apple-silicon.zip.build-information.txt": {
+    "size": 531,
+    "sha256": "3f24aef5700ce23b6386330e29aa0a3d58348dc29d638f31fa8e70184a8b78cd"
+  },
+  "AlphaSync-2.0.5-169-macOS-13-apple-silicon-symbols.zip": {
+    "size": 5000255,
+    "sha256": "e10b9139e023ce944e15b562f22c25aff07c6aea9960548af5b447b272699579"
+  },
+  "AlphaSync-2.0.5-169-macOS-13-apple-silicon-symbols.zip.sha256": {
+    "size": 121,
+    "sha256": "a8327e61a01d9c1c29e7c0e63789b4d7b98d3f8194fd226c5219b47f066692e4"
+  },
+  "AlphaSync-2.0.5-169-macOS-13-apple-silicon-symbols.zip.build-information.txt": {
+    "size": 557,
+    "sha256": "9854658ad967a7c444068a722a44dfad92f2ebdf884427bad9a77c6e7ccac69b"
+  }
+}

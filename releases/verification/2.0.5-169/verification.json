@@ -1,0 +1,262 @@
+{
+  "version": "2.0.5",
+  "build": 169,
+  "status": "verified-private-test-candidate",
+  "sourceCommit": "50e976056bb152c57a3bd9b2cbd419d2a8541883",
+  "sourceTree": "df44bc154413c8844f15638ee1d5e2a8575ac42c",
+  "auditBase": "c0397e2e29fd472e9bc2b42bf926103a626c9af5",
+  "auditCommits": [
+    {
+      "sha": "70eb0e8d35bd81e36c7925863a688ba080416b8e",
+      "tree": "b3280d4e354eaadd8f658026835eda3660f64ce5",
+      "title": "Reject nonlocal import URLs and read text to EOF [skip ci]"
+    },
+    {
+      "sha": "b7b3187c0e3897a8d60f08240b690e8ef3570fa5",
+      "tree": "5258de7b48d0fea8caffde8489901035e6bddb33",
+      "title": "Reject zero-byte dictionary words and bound conversion [skip ci]"
+    },
+    {
+      "sha": "4e68cf0a176358754dde42ae06913d227e6a48ff",
+      "tree": "dac95e6a7ee942e790fe1d76210e71b70e722f13",
+      "title": "Stream AlphaWord text scalars during encoding [skip ci]"
+    },
+    {
+      "sha": "6b397220354a288374b03c4a7ef7ac9e21a8ca76",
+      "tree": "f95222d778528ff7bedc1f747dbe4e2c6eb47f3c",
+      "title": "Check Neo filenames before writing attributes [skip ci]"
+    },
+    {
+      "sha": "8e37c4da39b9832c5c1c745ed68f79a1075411d4",
+      "tree": "119ff5d5c678a80ecfb73586723a04a023350cbc",
+      "title": "Keep Neo write targets tied to the selected file [skip ci]"
+    },
+    {
+      "sha": "e77d67ad3ca7c33ffedfe94b2e2c6c8863ba1d9a",
+      "tree": "49f33af2c885a8cb2dc39c59719223e21a0d62d9",
+      "title": "Keep Neo reads and exports tied to the named file [skip ci]"
+    },
+    {
+      "sha": "ac5aee1d6ef88bf65dbc99c1bb9dee2bbb21d7ea",
+      "tree": "0ba5de4f196f32681668f2de189dabc0eac2b167",
+      "title": "Keep completed backup status accurate after a late Stop [skip ci]"
+    },
+    {
+      "sha": "8504dd1d2aa7d91b1b1a70ac8a879cd7a08aa2a1",
+      "tree": "f671edd9a939afc243b6c15e72ba94c3d9fd6f80",
+      "title": "Clarify Neo write rejections and file naming in Help [skip ci]"
+    },
+    {
+      "sha": "a18197df1cc8d564473c02ee2416c0421ad9433a",
+      "tree": "10463fd9b22634fd317a11385b30b87c2c2bf429",
+      "title": "Reflect the system login-item registration in Settings [skip ci]"
+    },
+    {
+      "sha": "5e0baefc6f1b292f781cca97d89c69b22982f779",
+      "tree": "060386dd75e4e99227d1f1599cc036f618cbabb7",
+      "title": "Cover Add consent and compact Neo connection guidance [skip ci]"
+    },
+    {
+      "sha": "57d4f095bd4a4bab007122f6b4d2b43d1c098eeb",
+      "tree": "a6663540812480cf470f26ff94034a97e78e98cc",
+      "title": "Reject ambiguous package entries before extraction [skip ci]"
+    },
+    {
+      "sha": "6567e4e67feb9a6f742774e761710a78417a19b1",
+      "tree": "e1f51837e41b42134d992b8e73ca95351476a239",
+      "title": "Keep USB discovery errors attached to the current scan [skip ci]"
+    },
+    {
+      "sha": "50e976056bb152c57a3bd9b2cbd419d2a8541883",
+      "tree": "df44bc154413c8844f15638ee1d5e2a8575ac42c",
+      "title": "Build private AlphaSync 2.0.5 candidate 169"
+    }
+  ],
+  "workflow": {
+    "url": "https://github.com/koralatov/alphasync/actions/runs/45771884280",
+    "attempt": 1,
+    "result": "success",
+    "jobs": [
+      {
+        "id": 139746226428,
+        "name": "Swift apps (Intel (canonical))",
+        "labels": [
+          "macos-26-intel"
+        ],
+        "started_at": "2026-11-26T06:58:19Z",
+        "completed_at": "2026-11-26T07:04:01Z",
+        "conclusion": "success"
+      },
+      {
+        "id": 139746226770,
+        "name": "Swift apps (Apple Silicon (compatibility))",
+        "labels": [
+          "macos-15"
+        ],
+        "started_at": "2026-11-26T06:58:18Z",
+        "completed_at": "2026-11-26T07:02:15Z",
+        "conclusion": "success"
+      },
+      {
+        "id": 139748453783,
+        "name": "Verify downloaded apps on Apple Silicon",
+        "labels": [
+          "macos-15"
+        ],
+        "started_at": "2026-11-26T07:04:03Z",
+        "completed_at": "2026-11-26T07:04:13Z",
+        "conclusion": "success"
+      },
+      {
+        "id": 139748532365,
+        "name": "Verify downloads and publish",
+        "labels": [
+          "macos-26-intel"
+        ],
+        "started_at": "2026-11-26T07:04:14Z",
+        "completed_at": "2026-11-26T07:04:13Z",
+        "conclusion": "skipped"
+      }
+    ],
+    "priorAttempts": []
+  },
+  "hosts": [
+    {
+      "host": "arm",
+      "swiftRegressions": 234,
+      "fixtures": 58,
+      "browserObservations": 32,
+      "toolbarRecords": 6,
+      "sidebarRecords": 12,
+      "findRecords": 12,
+      "confirmationRecords": 12,
+      "backupResultRecords": 6,
+      "toolbarReplacementRecords": 2,
+      "capturedImages": 74,
+      "swiftCompilerWarnings": 0
+    },
+    {
+      "host": "intel",
+      "swiftRegressions": 234,
+      "fixtures": 58,
+      "browserObservations": 32,
+      "toolbarRecords": 6,
+      "sidebarRecords": 12,
+      "findRecords": 12,
+      "confirmationRecords": 12,
+      "backupResultRecords": 6,
+      "toolbarReplacementRecords": 2,
+      "capturedImages": 74,
+      "swiftCompilerWarnings": 0
+    }
+  ],
+  "independentArtifactDigests": 4,
+  "artifacts": [
+    {
+      "id": 15095200052,
+      "name": "AlphaSync-interface-and-logs-macos-26-intel-50e976056bb152c57a3bd9b2cbd419d2a8541883",
+      "size_in_bytes": 1993241,
+      "digest": "sha256:b4d4d0b359da8c94fa591f9007f04c82d1a2c012aa0245792269dd1e90a6bec4"
+    },
+    {
+      "id": 15094886580,
+      "name": "AlphaSync-interface-and-logs-macos-15-50e976056bb152c57a3bd9b2cbd419d2a8541883",
+      "size_in_bytes": 1953350,
+      "digest": "sha256:ab11b92ee01d3d35b1848af19cbfce584cc1e44b9532c39f0e37271d073933cd"
+    },
+    {
+      "id": 15094687454,
+      "name": "AlphaSync-arm64-package-verification-50e976056bb152c57a3bd9b2cbd419d2a8541883",
+      "size_in_bytes": 1262,
+      "digest": "sha256:b1921029f3e73691db88ba699e94fe07e0adb46724275f47860a8057584b7443"
+    },
+    {
+      "id": 15094607569,
+      "name": "AlphaSync-packages-50e976056bb152c57a3bd9b2cbd419d2a8541883",
+      "size_in_bytes": 21643872,
+      "digest": "sha256:1da02d11584353b4b641a478c43dc9a04a9dd953495c6cb925de0be07d6deca8"
+    }
+  ],
+  "assetHashesChecked": 12,
+  "packageVerification": {
+    "nativeExecution": "Both exact canonical app editions ran on Apple Silicon.",
+    "gates": [
+      "architectures",
+      "macOS 13.0 minimum deployment",
+      "app and helper signatures",
+      "hardened runtime",
+      "matching symbols",
+      "embedded Help"
+    ],
+    "help": [
+      {
+        "edition": "universal",
+        "version": "2.0.5",
+        "build": "169",
+        "minimumDeployment": "13.0",
+        "appIdentity": "com.tsoniq.AlphaSync",
+        "helperIdentity": "com.tsoniq.AlphaSyncLauncher",
+        "privateReleaseNotesReference": "master",
+        "authoredHelpFilesMatched": 20,
+        "searchIndexes": 1,
+        "help": "passed",
+        "helpCheck": "Verified 18 offline Help pages and 83 links.",
+        "packagedIconBytes": 1260361
+      },
+      {
+        "edition": "apple-silicon",
+        "version": "2.0.5",
+        "build": "169",
+        "minimumDeployment": "13.0",
+        "appIdentity": "com.tsoniq.AlphaSync",
+        "helperIdentity": "com.tsoniq.AlphaSyncLauncher",
+        "privateReleaseNotesReference": "master",
+        "authoredHelpFilesMatched": 20,
+        "searchIndexes": 1,
+        "help": "passed",
+        "helpCheck": "Verified 18 offline Help pages and 83 links.",
+        "packagedIconBytes": 1748105
+      }
+    ],
+    "savedAppleSiliconZIP": {
+      "filename": "AlphaSync-2.0.5-169-macOS-13-apple-silicon.zip",
+      "size": 3001151,
+      "sha256": "20ecc60c7f442781568f61ba58599a7d46853fe2a3b94f1d92e81d2d205a4974",
+      "savedSeparately": true,
+      "verifiedUpload": true
+    }
+  },
+  "reviewedCaptures": 148,
+  "interfaceReview": {
+    "review": "complete",
+    "sources": "Actual build 169 workflow captures on both pinned hosts",
+    "findings": [
+      "Both Add dialogs show their destination, source filename or names, and separate Cancel and Add controls in Light and Dark.",
+      "The compact connection warning shows the Keyboard Setup Assistant guidance and a visible Try Again button.",
+      "Browser, sidebar, Find, Inspector, toolbar, transfer, backup, and the other consent captures were reviewed in both appearances."
+    ],
+    "limits": [
+      "The Intel Dark toolbar shows the known layer-capture masks.  The native toolbar assertions passed, and final compositor appearance needs a physical check.",
+      "The component About fixture uses an unbundled fallback icon.  Both packaged app icons were verified separately.",
+      "The fixtures use sample Neo data and do not perform USB transfers, VoiceOver testing, Help Viewer, or real Login Items approval."
+    ]
+  },
+  "protectedReferences": {
+    "passed": true,
+    "releaseNotesAndAssetsUnchanged": true,
+    "releases": [
+      "v2.0.4",
+      "v1.5.1"
+    ],
+    "assets": 18,
+    "tags": 12,
+    "legacy": "6cb821c9ab8073ff950414952bf2480eb4638c5d",
+    "latest": "v2.0.4"
+  },
+  "manualChecksPending": [
+    "Physical Neo transfers and the reported attribute rejection",
+    "VoiceOver, actual keyboard focus and editing, macOS 13 runtime, native Help Viewer, Login Items approval, and compositor appearance"
+  ],
+  "publication": "skipped",
+  "verifiedAt": "2026-11-26T07:06:16.702508+00:00"
+}
