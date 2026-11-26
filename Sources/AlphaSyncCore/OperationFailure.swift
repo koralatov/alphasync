@@ -47,7 +47,8 @@ public struct OperationFailure: Error, LocalizedError, Sendable {
             parts.append("\(completedFiles.formatted()) \(files) \(action.pastTense) and verified before the operation stopped.")
         }
         if currentFileMayHaveChanged {
-            parts.append("The current file may already have changed.  Check the Neo and your recovery copy before trying again.")
+            let review = recoveryFolder == nil ? "the Neo" : "the Neo and the recovery copy"
+            parts.append("The current file may already have changed.  Check \(review) before trying again.")
         } else if completedFiles == 0 {
             parts.append("No device files were changed.")
         }
