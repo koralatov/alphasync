@@ -71,6 +71,23 @@ final class LoginItemTests: XCTestCase {
         XCTAssertTrue(preferences.loginStatus.contains("Approve AlphaSync"))
     }
 
+    func testStatusRefreshReconcilesTheToggleWithoutRegisteringTheHelper() {
+        let defaults = defaults(), item = FakeLoginItem()
+        defaults.set(true, forKey: "AutoRun")
+        let preferences = Preferences(defaults: defaults, loginItem: item)
+        XCTAssertFalse(preferences.automaticOpening)
+        XCTAssertFalse(defaults.bool(forKey: "AutoRun"))
+
+        let states: [SMAppService.Status] = [.requiresApproval, .enabled, .notFound]
+        for status in states {
+            item.status = status
+            preferences.refreshLoginStatus()
+            XCTAssertEqual(preferences.automaticOpening, status != .notFound)
+            XCTAssertEqual(defaults.bool(forKey: "AutoRun"), status != .notFound)
+        }
+        XCTAssertEqual(item.registrations, 0)
+    }
+
     func testAlreadyEnabledRegistrationIsNotRepeated() {
         let item = FakeLoginItem()
         item.status = .enabled

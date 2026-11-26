@@ -132,12 +132,27 @@ public final class Preferences: ObservableObject {
         return backupFolder
     }
     public func refreshLoginStatus() {
+        let registered: Bool
         switch loginItem.status {
-        case .enabled: loginStatus = "Automatic opening is enabled."
-        case .requiresApproval: loginStatus = "Approve AlphaSync in Login Items to finish enabling automatic opening."
-        case .notRegistered: loginStatus = "Automatic opening is off."
-        case .notFound: loginStatus = "The bundled launch helper could not be found. Keep AlphaSync in Applications."
-        @unknown default: loginStatus = "The system could not report the login-item state."
+        case .enabled:
+            registered = true
+            loginStatus = "Automatic opening is enabled."
+        case .requiresApproval:
+            registered = true
+            loginStatus = "Approve AlphaSync in Login Items to finish enabling automatic opening."
+        case .notRegistered:
+            registered = false
+            loginStatus = "Automatic opening is off."
+        case .notFound:
+            registered = false
+            loginStatus = "The bundled launch helper could not be found.  Keep AlphaSync in Applications."
+        @unknown default:
+            loginStatus = "The system could not report the login-item state."
+            return
+        }
+        if automaticOpening != registered {
+            automaticOpening = registered
+            defaults.set(registered, forKey: "AutoRun")
         }
     }
     public func setAutomaticOpening(_ enabled: Bool) {
