@@ -20,25 +20,27 @@ extension DeviceService {
             } catch is CancellationError {
                 return BackupResult(saved: 0, expected: 0, folders: [], stopped: true, failures: [])
             }
-            let expected = snapshots.reduce(0) { total, snapshot in
-                total + snapshot.applets.filter { includedApplets?.contains($0.id) ?? true }.reduce(0) { $0 + $1.files.count }
-            }
-            var saved = 0, folders: [URL] = [], failures: [String] = []
-            for snapshot in snapshots {
-                if shouldStop() { break }
+            let plans = snapshots.map { snapshot in
                 let applets = snapshot.applets.filter { includedApplets?.contains($0.id) ?? true }
                 let files = applets.flatMap { applet in applet.files.map { (applet, $0) } }
-                if files.isEmpty { continue }
-                let root = destination.appendingPathComponent(snapshot.name, isDirectory: true)
-                let formatter = DateFormatter()
-                formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.calendar = Calendar(identifier: .gregorian)
-                formatter.dateFormat = "yyyy-MM-dd"
+                return (snapshot, files)
+            }
+            let expected = plans.reduce(0) { $0 + $1.1.count }
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.dateFormat = "yyyy-MM-dd"
+            let dateName = formatter.string(from: Date())
+            var saved = 0, folders: [URL] = [], failures: [String] = [], stopped = false
+            for (snapshot, files) in plans where !files.isEmpty {
+                if shouldStop() { stopped = true; break }
+                let root = destination.appendingPathComponent(AtomicFileStore.safeComponent(snapshot.name), isDirectory: true)
                 let pending: URL
-                do { pending = try AtomicFileStore.createFolder(in: root, name: formatter.string(from: Date()), incomplete: true) }
+                do { pending = try AtomicFileStore.createFolder(in: root, name: dateName, incomplete: true) }
                 catch { failures.append("A backup folder could not be created: \(error.localizedDescription)"); break }
                 folders.append(pending)
                 var entries: [[String: Any]] = files.map { ["applet": $0.0.name, "file": $0.1.displayName, "status": "pending"] }
-                var failed = false, logFailed = false
+                var failed = false, logFailed = false, interrupted = false
                 func writeLog(_ status: String) throws {
                     guard saveLog else { return }
                     let report: [String: Any] = ["formatVersion": 3, "status": status, "files": entries]
@@ -50,7 +52,7 @@ extension DeviceService {
                 var appletFolders: [UInt16: URL] = [:]
                 if !logFailed {
                     for (index, entry) in files.enumerated() {
-                        if shouldStop() { break }
+                        if shouldStop() { interrupted = true; break }
                         let (applet, file) = entry
                         progress(BackupProgress(saved: saved, expected: expected, fileName: file.displayName))
                         do {
@@ -59,7 +61,7 @@ extension DeviceService {
                                 if shouldStop() { throw CancellationError() }
                             }
                             try access.checkCancellation(stop)
-                            let text = try FileCodec.text(raw, applet: applet)
+                            let data = try TextFiles.utf8(FileCodec.text(raw, applet: applet))
                             try access.checkCancellation(stop)
                             let folder: URL
                             if let existing = appletFolders[applet.id] { folder = existing }
@@ -67,12 +69,14 @@ extension DeviceService {
                                 folder = try AtomicFileStore.createFolder(in: pending, name: applet.name)
                                 appletFolders[applet.id] = folder
                             }
-                            let output = try AtomicFileStore.write(TextFiles.utf8(text), name: file.displayName,
+                            try access.checkCancellation(stop)
+                            let output = try AtomicFileStore.write(data, name: file.displayName,
                                                                     extension: FileCodec.fileExtension(applet: applet.id), to: folder)
                             entries[index]["status"] = "saved"
                             entries[index]["path"] = folder.lastPathComponent + "/" + output.lastPathComponent
                             saved += 1
                         } catch is CancellationError {
+                            interrupted = true
                             entries[index]["status"] = "cancelled"
                             break
                         } catch {
@@ -89,10 +93,10 @@ extension DeviceService {
                     }
                 }
                 if !logFailed {
-                    do { try writeLog(shouldStop() ? "cancelled" : (failed ? "incomplete" : "complete")) }
+                    do { try writeLog(interrupted ? "cancelled" : (failed ? "incomplete" : "complete")) }
                     catch { failed = true; failures.append("The final backup log could not be saved: \(error.localizedDescription)") }
                 }
-                if !failed && !shouldStop() {
+                if !failed && !interrupted {
                     do {
                         let final = try AtomicFileStore.completeFolder(pending)
                         folders[folders.count - 1] = final
@@ -101,9 +105,10 @@ extension DeviceService {
                         try? writeLog("incomplete")
                     }
                 }
+                if interrupted { stopped = true; break }
             }
             progress(BackupProgress(saved: saved, expected: expected, fileName: ""))
-            return BackupResult(saved: saved, expected: expected, folders: folders, stopped: shouldStop(), failures: failures)
+            return BackupResult(saved: saved, expected: expected, folders: folders, stopped: stopped, failures: failures)
         }
     }
 }

@@ -254,6 +254,28 @@ final class DeviceServiceTests: XCTestCase {
         await service.shutdown()
     }
 
+    func testLateStopDoesNotRelabelAnAlreadyCompletedBackup() async throws {
+        let service = makeService(observations: SimulatedObservations())
+        let snapshot = try await device(service)
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let stop = StopRequest()
+        let result = try await service.backup(connections: [snapshot.connection], includedApplets: nil,
+                                              destination: root, saveLog: true, stop: stop) { value in
+            if value.fileName.isEmpty { stop.stop() }
+        }
+        XCTAssertTrue(stop.isRequested)
+        XCTAssertTrue(result.complete)
+        XCTAssertFalse(result.stopped)
+        XCTAssertEqual(result.saved, result.expected)
+        let folder = try XCTUnwrap(result.folders.first)
+        XCTAssertFalse(folder.lastPathComponent.hasSuffix(AtomicFileStore.incompleteSuffix))
+        let bytes = try Data(contentsOf: folder.appendingPathComponent("AlphaSync Backup Log.plist"))
+        let log = try XCTUnwrap(PropertyListSerialization.propertyList(from: bytes, format: nil) as? [String: Any])
+        XCTAssertEqual(log["status"] as? String, "complete")
+        await service.shutdown()
+    }
+
     func testPartialExportRetainsSavedURLsAndTheUnderlyingFailure() async throws {
         let service = makeService(SimulatedConfiguration(failingRead: 2), observations: SimulatedObservations())
         let snapshot = try await device(service)
