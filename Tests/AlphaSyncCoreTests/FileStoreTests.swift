@@ -20,6 +20,32 @@ final class FileStoreTests: XCTestCase {
         XCTAssertEqual(try TextFiles.read(link), "Regular file")
     }
 
+    func testImportsDoNotInterpretNonlocalURLPathsAsLocalFiles() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try Data("Local file".utf8).write(to: file)
+        for (scheme, host) in [("https", "example.invalid"), ("file", "example.invalid")] {
+            var source = URLComponents()
+            source.scheme = scheme
+            source.host = host
+            source.path = file.path
+            let url = try XCTUnwrap(source.url)
+            XCTAssertFalse(TextFiles.isLocalFileURL(url))
+            XCTAssertThrowsError(try TextFiles.read(url))
+        }
+        XCTAssertEqual(try TextFiles.read(file), "Local file")
+    }
+
+    func testImportReadsToTheLimitAndRejectsAnExtraByte() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let maximum = TextFiles.maximumImportBytes
+        try Data(repeating: 65, count: maximum).write(to: file)
+        XCTAssertEqual(try TextFiles.read(file).utf8.count, maximum)
+        try Data(repeating: 65, count: maximum + 1).write(to: file)
+        XCTAssertThrowsError(try TextFiles.read(file))
+    }
+
     func testEmptyPasswordAttributesCannotBeSentToNeo() throws {
         var raw = try NeoFileAttributes(name: "File 1").raw
         raw.replaceSubrange(16..<24, with: Data(repeating: 0, count: 8))

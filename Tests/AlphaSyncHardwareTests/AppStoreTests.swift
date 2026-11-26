@@ -425,6 +425,20 @@ final class AppStoreTests: XCTestCase {
         await store.shutdown()
     }
 
+    func testBothDropDestinationsRejectNonlocalURLs() async throws {
+        let store = makeStore()
+        await store.refresh()
+        let target = try XCTUnwrap(store.files.first?.id)
+        for address in ["https://example.invalid/Text.txt", "file://example.invalid/Text.txt"] {
+            let url = try XCTUnwrap(URL(string: address))
+            XCTAssertNil(store.importDroppedFiles([url], replacing: target))
+            XCTAssertFalse(store.requestDroppedImport([url]))
+        }
+        XCTAssertTrue(store.selection.isEmpty)
+        XCTAssertNil(store.fileConfirmation)
+        await store.shutdown()
+    }
+
     func testRowDropRejectsMultipleSourcesWithoutChangingTheSelection() async throws {
         let observations = SimulatedObservations()
         let store = makeStore(observations: observations)

@@ -346,13 +346,14 @@ public final class AppStore: ObservableObject {
     }
     @discardableResult
     func importDroppedFiles(_ urls: [URL], replacing file: NeoFileID) -> Task<Void, Never>? {
-        guard urls.count == 1, let target = importTarget(replacing: file) else { return nil }
+        guard urls.count == 1, urls.allSatisfy(TextFiles.isLocalFileURL),
+              let target = importTarget(replacing: file) else { return nil }
         selection = [file]
         return Task { await importFiles(urls, to: target) }
     }
 
     func requestDroppedImport(_ urls: [URL]) -> Bool {
-        guard !busy, !showImporter, !showExportFolder, !urls.isEmpty, urls.allSatisfy(\.isFileURL),
+        guard !busy, !showImporter, !showExportFolder, !urls.isEmpty, urls.allSatisfy(TextFiles.isLocalFileURL),
               case .applet(let connection, let appletID) = sidebar,
               let device = devices.first(where: { $0.connection == connection }),
               let applet = device.applets.first(where: { $0.id == appletID && $0.canWrite }) else { return false }

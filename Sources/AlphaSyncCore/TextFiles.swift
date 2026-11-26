@@ -6,7 +6,17 @@ import Darwin
 public enum TextFiles {
     public static let maximumImportBytes = 4 * 1024 * 1024
 
+    public static func isLocalFileURL(_ url: URL) -> Bool {
+        guard url.isFileURL else { return false }
+        let host = url.host?.lowercased() ?? ""
+        return host.isEmpty || host == "localhost"
+    }
+
     public static func read(_ url: URL) throws -> String {
+        // A URL’s path alone can point at a different, local file.
+        guard isLocalFileURL(url) else {
+            throw NeoError.device("Choose a local text file.  Web links and remote file URLs cannot be imported.")
+        }
         #if os(macOS)
         // Non-blocking open avoids waiting on a named pipe before the regular-file check.
         let descriptor = open(url.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
@@ -23,7 +33,12 @@ public enum TextFiles {
             throw NeoError.device("Choose a regular text file.  Folders, devices, and named pipes cannot be imported.")
         }
         #endif
-        let data = try handle.read(upToCount: maximumImportBytes + 1) ?? Data()
+        var data = Data()
+        while data.count <= maximumImportBytes {
+            let remaining = maximumImportBytes + 1 - data.count
+            guard let block = try handle.read(upToCount: min(128 * 1024, remaining)), !block.isEmpty else { break }
+            data.append(block)
+        }
         guard data.count <= maximumImportBytes else {
             throw NeoError.device("This text file is larger than AlphaSync’s \(maximumImportBytes.formatted())-byte import limit.  Shorten it or split it into smaller files.")
         }
