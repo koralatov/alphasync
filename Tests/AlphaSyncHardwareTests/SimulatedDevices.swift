@@ -16,6 +16,7 @@ struct SimulatedConfiguration: Sendable {
     var beforeCreate: (@Sendable () -> Void)?
     var beforeRename: (@Sendable () -> Void)?
     var beforeSnapshot: (@Sendable (Int) -> Void)?
+    var beforeDiscovery: (@Sendable (Int) throws -> Void)?
 }
 
 /// Only observations cross executors.  Device data remains inside the simulated connection.
@@ -111,6 +112,7 @@ final class SimulatedDiscovery: DeviceDiscovery {
 
     func devices() throws -> [any DeviceAttachment] {
         observations.didScan()
+        try configuration.beforeDiscovery?(observations.scanCount)
         return observations.attachedIDs().map {
             SimulatedAttachment(registryID: $0, configuration: configuration, observations: observations)
         }

@@ -210,10 +210,10 @@ public final class AppStore: ObservableObject {
                     self.publish(result, invalidatingPreview: false)
                 } else { self.scanPending = true }
             } catch {
-                if !Task.isCancelled && !self.shuttingDown {
-                    self.discoveryIssue = error.localizedDescription
-                    self.updateConnectionIssue()
-                }
+                guard !Task.isCancelled, !self.shuttingDown else { return }
+                guard observed == self.epoch, !self.busy else { self.scanPending = true; return }
+                self.discoveryIssue = error.localizedDescription
+                self.updateConnectionIssue()
             }
         }
     }

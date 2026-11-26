@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import XCTest
 import AlphaSyncCore
 @testable import AlphaSyncHardware
@@ -104,6 +105,37 @@ final class AttachmentMonitoringTests: XCTestCase {
         _ = try await request.value
         try await eventually { store.devices.count == 2 }
         await store.shutdown()
+    }
+
+    func testAnOlderFailedScanDoesNotInterruptAnExplicitRefresh() async throws {
+        let observations = SimulatedObservations(), first = EventFeed(), second = EventFeed()
+        let feeds = EventFeeds([first, second])
+        let staleScan = StopRequest(), releaseScan = DispatchSemaphore(value: 0)
+        defer { releaseScan.signal() }
+        let configuration = SimulatedConfiguration(beforeDiscovery: { number in
+            if number == 2 {
+                staleScan.stop()
+                releaseScan.wait()
+                throw NeoError.device("Stale attachment scan failure")
+            }
+        })
+        let store = store(observations, events: { feeds.next() }, configuration: configuration)
+        var staleWarningShown = false
+        let observation = store.$connectionIssue.sink { issue in
+            if issue?.contains("Stale attachment scan failure") == true { staleWarningShown = true }
+        }
+        defer { observation.cancel() }
+        store.start()
+        first.continuation.yield(())
+        try await eventually { store.devices.count == 1 }
+        first.continuation.yield(())
+        try await eventually { staleScan.isRequested }
+        let refresh = Task { await store.refresh() }
+        try await eventually { store.busy }
+        releaseScan.signal()
+        await refresh.value
+        await store.shutdown()
+        XCTAssertFalse(staleWarningShown)
     }
 
     func testEventsWhileAConfirmationIsOpenAreNotLost() async throws {

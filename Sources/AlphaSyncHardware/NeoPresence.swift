@@ -5,7 +5,9 @@ import AlphaSyncCore
 /// Metadata-only discovery for the login helper. This does not open devices, read keys, or change modes.
 public enum NeoPresence {
     public static func attachedIDs() throws -> Set<UInt64> {
-        guard let matching = IOServiceMatching("IOUSBHostDevice") else { return [] }
+        guard let matching = IOServiceMatching("IOUSBHostDevice") else {
+            throw NeoError.device("macOS could not prepare Neo USB discovery.  Choose Try Again.")
+        }
         var iterator: io_iterator_t = 0
         let status = IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator)
         guard status == KERN_SUCCESS else { throw NeoError.device("macOS could not list connected USB devices (\(status)).") }

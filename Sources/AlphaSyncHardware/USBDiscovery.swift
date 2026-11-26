@@ -25,7 +25,9 @@ enum USBDiscovery {
 
     /// Returned service references are owned and must each be released by the caller.
     static func interfaces() throws -> [USBInterface] {
-        guard let matching = IOServiceMatching("IOUSBHostInterface") else { return [] }
+        guard let matching = IOServiceMatching("IOUSBHostInterface") else {
+            throw NeoError.device("macOS could not prepare Neo USB discovery.  Choose Try Again.")
+        }
         var iterator: io_iterator_t = 0
         let status = IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator)
         guard status == KERN_SUCCESS else { throw NeoError.device("macOS could not list USB interfaces (\(status)).") }
