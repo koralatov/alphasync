@@ -130,18 +130,33 @@ public final class NeoProtocol {
         }
     }
     public func resourceUsage(applet: UInt16) throws -> (count: Int, ram: Int) {
-        try transaction {
-            let reply = try send(command(0x1b, value: 1, applet: applet), expecting: 0x59)
-            let count = Int(try reply.argument(at: 5, width: 2))
-            guard count <= 255 else { throw NeoError.invalidData("The file count exceeds the protocol’s index range.") }
-            return (count, Int(try reply.argument(at: 1, width: 4)))
-        }
+        try transaction { try rawResourceUsage(applet: applet) }
+    }
+    private func rawResourceUsage(applet: UInt16) throws -> (count: Int, ram: Int) {
+        let reply = try send(command(0x1b, value: 1, applet: applet), expecting: 0x59)
+        let count = Int(try reply.argument(at: 5, width: 2))
+        guard count <= 255 else { throw NeoError.invalidData("The file count exceeds the protocol’s index range.") }
+        return (count, Int(try reply.argument(at: 1, width: 4)))
     }
     public func attributes(applet: UInt16, index: UInt8) throws -> NeoFileAttributes {
         guard index > 0 else { throw NeoError.invalidData("A file index is invalid.") }
-        return try transaction {
-            let reply = try send(command(0x13, value: UInt32(index), applet: applet), expecting: 0x5a)
-            return try NeoFileAttributes(raw: checkedPayload(reply, maximum: 40))
+        return try transaction { try rawFileAttributes(applet: applet, index: index) }
+    }
+    private func rawFileAttributes(applet: UInt16, index: UInt8) throws -> NeoFileAttributes {
+        let reply = try send(command(0x13, value: UInt32(index), applet: applet), expecting: 0x5a)
+        return try NeoFileAttributes(raw: checkedPayload(reply, maximum: NeoFileAttributes.size))
+    }
+
+    private func checkNameAvailable(_ name: String, applet: UInt16, count: Int, excluding: UInt8? = nil,
+                                    checkingCancellation: () throws -> Void) throws {
+        for offset in 0..<count {
+            let index = UInt8(offset + 1)
+            if index == excluding { continue }
+            try checkingCancellation()
+            let current = try rawFileAttributes(applet: applet, index: index)
+            guard current.name.caseInsensitiveCompare(name) != .orderedSame else {
+                throw NeoError.device("A file named ‘\(current.name)’ already exists in this Neo applet.  Choose a different name.")
+            }
         }
     }
     public func fileLimits(applet: UInt16) throws -> NeoFileLimits {
@@ -272,11 +287,15 @@ public final class NeoProtocol {
         try checkingCancellationBeforeWrite()
         try transaction {
             try checkingCancellationBeforeWrite()
+            try checkNameAvailable(attributes.name, applet: applet, count: usage.count,
+                                   checkingCancellation: checkingCancellationBeforeWrite)
+            try checkingCancellationBeforeWrite()
             try changing {
                 try rawAttributes(attributes, applet: applet, index: index)
                 try rawWrite(data, applet: applet, index: index)
             }
         }
+        try verifyName(attributes.name, applet: applet, index: index)
         return index
     }
     public func rename(applet: UInt16, index: UInt8, to name: String,
@@ -288,8 +307,16 @@ public final class NeoProtocol {
         try checkingCancellationBeforeWrite()
         try transaction {
             try checkingCancellationBeforeWrite()
+            let usage = try rawResourceUsage(applet: applet)
+            try checkNameAvailable(info.name, applet: applet, count: usage.count, excluding: index,
+                                   checkingCancellation: checkingCancellationBeforeWrite)
+            try checkingCancellationBeforeWrite()
             try changing { try rawAttributes(info, applet: applet, index: index) }
         }
+        try verifyName(info.name, applet: applet, index: index)
+    }
+
+    private func verifyName(_ name: String, applet: UInt16, index: UInt8) throws {
         try changing {
             guard try attributes(applet: applet, index: index).name == name else { throw NeoError.verificationFailed }
         }

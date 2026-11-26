@@ -8,6 +8,8 @@ private final class LegacyFileWire: NeoTransport {
     var requests: [[UInt8]] = []
     var uploads: [Data] = []
     var corruptReadback = false
+    var ignoreNameChange = false
+    var firstFileName = "Existing"
     var onSwitch: (() -> Void)?
     var onCommand: ((UInt8) -> Void)?
     private var incoming = Data(), staged = Data(), reading = Data()
@@ -32,9 +34,10 @@ private final class LegacyFileWire: NeoTransport {
         reply(code, value: UInt32(data.count), tail: data.reduce(UInt16(0)) { $0 &+ UInt16($1) })
         incoming.append(data)
     }
-    private func attributes() -> Data {
+    private func attributes(index: UInt8) -> Data {
         var bytes = [UInt8](repeating: 0, count: 40)
-        bytes.replaceSubrange(0..<8, with: Array("Existing".utf8))
+        let name = index == 1 ? firstFileName : "Existing \(index)"
+        bytes.replaceSubrange(0..<name.utf8.count, with: name.utf8)
         bytes.replaceSubrange(16..<21, with: Array("write".utf8))
         bytes[26] = 2; bytes[30] = 2; bytes[37] = 0xff
         return Data(bytes)
@@ -89,7 +92,7 @@ private final class LegacyFileWire: NeoTransport {
             reply(0x59, tail: applet == 0xa000 ? alphaWordCount : 1); return
         case 0x13:
             guard Array(bytes[1...3]) == [0, 0, 0], bytes[4] > 0 else { break }
-            payload(0x5a, metadata[applet << 8 | UInt32(bytes[4])] ?? attributes()); return
+            payload(0x5a, metadata[applet << 8 | UInt32(bytes[4])] ?? attributes(index: bytes[4])); return
         case 0x1c:
             guard bytes[4] > 0 else { break }
             reading = Data(file.prefix(Int(integer(bytes, 1..<4))))
@@ -115,7 +118,7 @@ private final class LegacyFileWire: NeoTransport {
         case 0x1e:
             guard Array(bytes[1...3]) == [0, 0, 0], staged.count == 40,
                   attributeTarget == applet << 8 | UInt32(bytes[4]) else { break }
-            metadata[applet << 8 | UInt32(bytes[4])] = staged
+            if !ignoreNameChange { metadata[applet << 8 | UInt32(bytes[4])] = staged }
             if applet == 0xa000 { alphaWordCount = max(alphaWordCount, UInt16(bytes[4])) }
             attributeTarget = nil; staged.removeAll()
             reply(0x5c); return
@@ -200,7 +203,7 @@ final class LegacyFileWireTests: XCTestCase {
         try NeoProtocol(transport: wire).rename(applet: 0xa000, index: 1, to: "Renamed",
             checkingCancellationBeforeWrite: { if cancelled { throw CancellationError() } })
         XCTAssertTrue(cancelled)
-        XCTAssertEqual(wire.requests.map { $0[0] }, [0x13, 0x1d, 2, 0x1e, 0x13])
+        XCTAssertEqual(wire.requests.map { $0[0] }, [0x13, 0x1b] + Array(repeating: 0x13, count: 7) + [0x1d, 2, 0x1e, 0x13])
         XCTAssertEqual(wire.file, original)
     }
 
@@ -220,7 +223,7 @@ final class LegacyFileWireTests: XCTestCase {
         let wire = LegacyFileWire(), data = Data(repeating: 65, count: 512)
         let index = try NeoProtocol(transport: wire).createFile(data, name: "New File", applet: 0xa000)
         XCTAssertEqual(index, 9)
-        XCTAssertEqual(wire.requests.suffix(8).map { $0[0] }, [0x1d, 2, 0x1e, 0x1f, 2, 0x15, 0x1c, 0x10])
+        XCTAssertEqual(wire.requests.suffix(9).map { $0[0] }, [0x1d, 2, 0x1e, 0x1f, 2, 0x15, 0x1c, 0x10, 0x13])
         XCTAssertEqual(wire.requests(0x1d).map { Array($0.prefix(7)) }, [[0x1d, 0, 0, 0, 9, 0xa0, 0]])
         XCTAssertEqual(wire.requests(0x1e).map { Array($0.prefix(7)) }, [[0x1e, 0, 0, 0, 9, 0xa0, 0]])
         XCTAssertEqual(wire.requests(0x1f).map { Array($0.prefix(7)) }, [[0x1f, 9, 0, 2, 0, 0xa0, 0]])
@@ -231,10 +234,43 @@ final class LegacyFileWireTests: XCTestCase {
         XCTAssertEqual(wire.file, data)
     }
 
+    func testDuplicateNamesAreRejectedBeforeAnyCreateOrRenameWrite() {
+        let wire = LegacyFileWire(), original = wire.file
+        let device = NeoProtocol(transport: wire)
+        XCTAssertThrowsError(try device.createFile(original, name: "eXISTING", applet: 0xa000)) {
+            XCTAssertTrue($0.localizedDescription.contains("already exists"))
+            XCTAssertFalse($0 is NeoWriteError)
+        }
+        XCTAssertThrowsError(try device.rename(applet: 0xa000, index: 1, to: "Existing 2")) {
+            XCTAssertTrue($0.localizedDescription.contains("already exists"))
+            XCTAssertFalse($0 is NeoWriteError)
+        }
+        XCTAssertTrue(wire.requests(0x1d).isEmpty)
+        XCTAssertTrue(wire.requests(0x1f).isEmpty)
+        XCTAssertEqual(wire.file, original)
+    }
+
+    func testRenamingWithOnlyACaseChangeDoesNotConflictWithTheSameFile() throws {
+        let wire = LegacyFileWire()
+        try NeoProtocol(transport: wire).rename(applet: 0xa000, index: 1, to: "existing")
+        XCTAssertEqual(wire.requests(0x1e).count, 1)
+    }
+
+    func testCreationFailsVerificationIfDeviceDidNotKeepTheName() {
+        let wire = LegacyFileWire()
+        wire.ignoreNameChange = true
+        let contents = Data(repeating: 65, count: 512)
+        XCTAssertThrowsError(try NeoProtocol(transport: wire).createFile(contents, name: "New File", applet: 0xa000)) {
+            XCTAssertEqual(($0 as? NeoWriteError)?.underlying as? NeoError, .verificationFailed)
+        }
+        XCTAssertEqual(wire.file, contents)
+        XCTAssertEqual(wire.requests(0x1f).count, 1)
+    }
+
     func testRenamePreservesOtherAttributesAndNeverWritesFileContents() throws {
         let wire = LegacyFileWire(), original = wire.file
         try NeoProtocol(transport: wire).rename(applet: 0xa000, index: 1, to: "Renamed")
-        XCTAssertEqual(wire.requests.map { $0[0] }, [0x13, 0x1d, 2, 0x1e, 0x13])
+        XCTAssertEqual(wire.requests.map { $0[0] }, [0x13, 0x1b] + Array(repeating: 0x13, count: 7) + [0x1d, 2, 0x1e, 0x13])
         XCTAssertEqual(wire.uploads.first?.count, 40)
         XCTAssertEqual(wire.uploads.first?.prefix(16), Data("Renamed".utf8) + Data(repeating: 0, count: 9))
         XCTAssertEqual(wire.uploads.first?.subdata(in: 16..<24), Data("write".utf8) + Data(repeating: 0, count: 3))
