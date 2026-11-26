@@ -14,10 +14,15 @@ struct DroppedImportConfirmation: View {
             Text(request.sources.count == 1 ? "Add a new file?" : "Add \(request.sources.count.formatted()) new files?")
                 .font(.headline).accessibilityAddTraits(.isHeader)
             Text("Add to \(request.destination).").fixedSize(horizontal: false, vertical: true)
-            ScrollView {
-                Text(request.sources.map(\.lastPathComponent).joined(separator: "\n"))
-                    .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-            }.frame(maxHeight: 140)
+            if request.sources.count == 1, let source = request.sources.first {
+                Text(source.lastPathComponent).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ScrollView {
+                    Text(request.sources.map(\.lastPathComponent).joined(separator: "\n"))
+                        .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                }.frame(maxHeight: 140)
+            }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel, action: cancel)

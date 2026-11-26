@@ -286,7 +286,7 @@ struct InterfaceChecks {
                 inspector.close()
             }
             store.sidebar = .device(snapshot.connection)
-            for action in ["Clear File", "Clear Selected Files", "Replace", "Dictionary import"] {
+            for action in ["Clear File", "Clear Selected Files", "Replace", "Dictionary import", "Add File", "Add Files"] {
                 var cancelled = 0, destructive = 0
                 let prompt: AnyView
                 if action == "Dictionary import" {
@@ -295,6 +295,13 @@ struct InterfaceChecks {
                         target: ImportTarget(connection: snapshot.connection, applet: NeoApplet.dictionary, file: nil),
                         sourceText: sourceText, report: try DictionaryCodec.convert(sourceText).report, completedFiles: 0)
                     prompt = AnyView(DictionaryImportConfirmation(request: request,
+                        cancel: { cancelled += 1 }, confirm: { destructive += 1 }))
+                } else if action == "Add File" || action == "Add Files" {
+                    let paths = action == "Add File" ? ["/Fixtures/Notes.txt"] : ["/Fixtures/Notes.txt", "/Fixtures/Second, note.txt"]
+                    let request = DroppedImportRequest(sources: paths.map { URL(fileURLWithPath: $0) },
+                        target: ImportTarget(connection: snapshot.connection, applet: NeoApplet.alphaWord, file: nil),
+                        destination: "AlphaWord Plus UK on Neo")
+                    prompt = AnyView(DroppedImportConfirmation(request: request,
                         cancel: { cancelled += 1 }, confirm: { destructive += 1 }))
                 } else {
                     let multiple = action == "Clear Selected Files"
@@ -314,7 +321,8 @@ struct InterfaceChecks {
                         explanation: explanation, names: names, saveRecovery: true,
                         cancel: { cancelled += 1 }, confirm: { _ in destructive += 1 }))
                 }
-                let warning = window(prompt, size: NSSize(width: 430, height: action == "Clear Selected Files" ? 340 : 240), title: action)
+                let warning = window(prompt, size: NSSize(width: 450,
+                    height: ["Clear Selected Files", "Add Files"].contains(action) ? 340 : 240), title: action)
                 try require(warning.defaultButtonCell == nil, "\(action) must not have a default button")
                 try capture(warning, action.lowercased().replacingOccurrences(of: " ", with: "-") + "-" + label, to: output)
                 try key("\r", code: 36, in: warning)
@@ -410,7 +418,7 @@ struct InterfaceChecks {
                 "formerToolbarIgnored": true, "nativeSelectionSaved": true, "preferenceApplied": true])
             toolbarWindow.close()
         }
-        try require(confirmations.count == 8, "Missing native confirmation checks")
+        try require(confirmations.count == 12, "Missing native confirmation checks")
         try JSONSerialization.data(withJSONObject: confirmations, options: [.prettyPrinted, .sortedKeys])
             .write(to: output.appendingPathComponent("confirmation-checks.json"), options: .atomic)
         try require(backupResults.count == 6, "Missing native backup result checks")

@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 @testable import AlphaSyncUI
+@testable import AlphaSyncHardware
 import AlphaSyncCore
 
 /// Exercise the same scene policy as AlphaSyncApp, without USB discovery or real login items.
@@ -340,6 +341,12 @@ private final class WindowSceneDriver: ObservableObject {
             store.devices = []; store.sidebar = nil; store.selection = []
             await resize(window, width: 360, height: 230)
             try capture(window, "waiting-" + label)
+            let alreadyInUse = NSError(domain: "IOUSBHostErrorDomain", code: Int(Int32(bitPattern: 0xe00002c5)),
+                userInfo: [NSLocalizedDescriptionKey: "Failed to create IOUSBHostObject."])
+            store.connectionIssue = USBDiscovery.modeSwitchFailureMessage(alreadyInUse)
+            await InterfaceChecks.yieldLayout()
+            try capture(window, "waiting-keyboard-assistant-" + label)
+            store.connectionIssue = nil
             store.devices = [snapshot]; store.reconcileSelection()
             await InterfaceChecks.yieldLayout()
             await resize(window, width: 820, height: 560)
