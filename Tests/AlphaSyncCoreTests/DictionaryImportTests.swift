@@ -22,6 +22,25 @@ final class DictionaryImportTests: XCTestCase {
         XCTAssertEqual(try DictionaryCodec.decode(conversion.data), "cats")
     }
 
+    func testCharacterEncodedAsZeroCannotCorruptDictionaryWords() throws {
+        XCTAssertEqual(try NeoCharacters.encode("■"), 0)
+        for text in ["■a cats", "cats ■a", "cats ■"] {
+            XCTAssertThrowsError(try DictionaryCodec.convert(text)) {
+                XCTAssertTrue($0.localizedDescription.contains("U+25A0"))
+            }
+        }
+    }
+
+    func testDistinctWordsCanFillTheLastDictionaryBucketExactly() throws {
+        let lastBucket = (0..<3274).map { String(format: "abcdefghijklmn%06d", $0) }
+        let text = (lastBucket + [lastBucket[0], String(repeating: "x", count: 18)]).joined(separator: " ")
+        let conversion = try DictionaryCodec.convert(text)
+        XCTAssertEqual(conversion.data.count, DictionaryCodec.maximum)
+        XCTAssertEqual(conversion.report.acceptedWords, 3275)
+        XCTAssertEqual(try DictionaryCodec.decode(conversion.data).split(separator: " ").count, 3275)
+        XCTAssertThrowsError(try DictionaryCodec.convert(text + " new"))
+    }
+
     func testBoundedExamplesDoNotTurnOverlongWordsIntoValidWords() throws {
         let valid = String(repeating: "x", count: 20)
         let omitted = [String(repeating: "x", count: 21), String(repeating: "y", count: 32), String(repeating: "z", count: 33)]
