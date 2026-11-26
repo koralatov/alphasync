@@ -229,3 +229,16 @@ The [follow-up record](../docs/drop-and-find-follow-up.md) includes the source c
 ## Keyboard Setup Assistant on first connection
 
 Iain reported an exclusive-access error while macOS Keyboard Setup Assistant was open.  Closing the assistant let the Neo connect.  If the prompt appears during testing, check that AlphaSync suggests closing it and that Try Again remains visible in the compact window.  Close the assistant and choose Try Again.  Confirm that the Neo’s file list appears and the warning clears.  The USB handover and retry policy are unchanged by the message and layout fixes.
+
+## Build 169 audit checks
+
+Install the private candidate and confirm **2.0.5 (169)** in About.  Record the Mac, macOS version, and Neo system version.  Make a full backup and open a few saved files before using disposable text for tests.
+
+1. Connect the Neo.  If Keyboard Setup Assistant opens, check the guidance, close the assistant, choose Try Again, and confirm the file list appears.  Disconnect and reconnect, then open a file and try Find, Find Next, and Find Previous.
+2. Drop one or several plain-text files into empty space in AlphaWord.  Check the names and destination.  Cancel with Escape, then try Return or keypad Enter on a fresh warning.  Check that the list stays the same.  Choose Add File or Add Files deliberately, then read back the contents.  A web link should be rejected.
+3. Add a disposable file whose name differs from an existing Neo file only in case, and try renaming another file to that name.  Both attempts should explain the conflict and preserve the inventory and contents.  Try a unique name afterwards.
+4. Drop a single disposable source onto an existing file’s name.  Check the Replace warning, cancel once, then proceed with recovery enabled.  Compare the changed file with the input and check that the recovery folder contains its original text and raw bytes.  Try saving the file back to the Mac by menu and by dragging.  Reproduce any copy error with disposable files, and record the transfer direction, existing destination, and complete message, including any Neo detail.
+5. Import a valid dictionary list, then one with a short word and a list containing the black square character.  Check the omission warning and the unsupported-character error.  Confirm that the existing dictionary is preserved when you cancel or the import is rejected.
+6. Run one complete backup and stop another while it is copying.  Compare the saved counts, folder names, and log status.  In Settings, check that the Automatic Opening switch agrees with the helper’s registration and that approval changes in Login Items are reflected when you return to AlphaSync.
+
+Physical Neo behaviour, VoiceOver, final compositor appearance, macOS 13 runtime, Help Viewer, and actual Login Items approval remain manual checks.  The [code audit](../docs/code-audit-169.md) records the source changes and verification scope.
